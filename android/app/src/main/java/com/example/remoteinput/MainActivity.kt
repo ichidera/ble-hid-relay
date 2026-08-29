@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
@@ -330,6 +331,32 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * Intercept Device A's physical volume buttons.
+     * When connected to Device B via BLE HID, volume buttons on Device A
+     * control Device B's volume instead of Device A's.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!hidManager.appRegistered || hidManager.connectedDevice == null) {
+            return super.dispatchKeyEvent(event)
+        }
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    hidManager.sendVolumeUp()
+                }
+                true // consume — don't let Device A change its own volume
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    hidManager.sendVolumeDown()
+                }
+                true
+            }
+            else -> super.dispatchKeyEvent(event)
+        }
     }
 
     override fun onDestroy() {

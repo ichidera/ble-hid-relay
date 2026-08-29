@@ -170,6 +170,15 @@ class AdbRelayServer(private val hid: BluetoothHidManager) {
                 if (btn != 0) hid.sendMouseClick(btn)
             }
 
+            "volume" -> {
+                when (msg.optString("dir")) {
+                    "up"        -> hid.sendVolumeUp()
+                    "down"      -> hid.sendVolumeDown()
+                    "mute"      -> hid.sendMute()
+                    "playpause" -> hid.sendPlayPause()
+                }
+            }
+
             "scroll" -> {
                 val dy = msg.optInt("dy", 0)
                 hid.sendScroll(dy)

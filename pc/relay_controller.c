@@ -332,6 +332,13 @@ static void handle_key_event(XKeyEvent *ev, bool pressed) {
         return;
     }
 
+    /* F9/F10 = Volume Down/Up — work even without capture active */
+    /* Sends Consumer Control HID report via Device A relay         */
+    if (sym == XK_F9  && pressed) { net_send("{\"t\":\"volume\",\"dir\":\"down\"}");      return; }
+    if (sym == XK_F10 && pressed) { net_send("{\"t\":\"volume\",\"dir\":\"up\"}");        return; }
+    if (sym == XK_F11 && pressed) { net_send("{\"t\":\"volume\",\"dir\":\"mute\"}");      return; }
+    if (sym == XK_F12 && pressed) { net_send("{\"t\":\"volume\",\"dir\":\"playpause\"}"); return; }
+
     if (!g_app.capturing || !g_app.connected) return;
 
     const KeyMap *km = keysym_to_hid(sym);
@@ -461,7 +468,11 @@ int main(void) {
     printf("  BLE HID Relay Controller\n");
     printf("  PC ──ADB──► Device A ──BLE──► Device B\n");
     printf("==============================================\n");
-    printf("  [F1]  Toggle input capture\n");
+    printf("  [F1]   Toggle input capture (keyboard+mouse → Device B)\n");
+    printf("  [F9]   Volume Down on Device B\n");
+    printf("  [F10]  Volume Up on Device B\n");
+    printf("  [F11]  Mute on Device B\n");
+    printf("  [F12]  Play/Pause on Device B\n");
     printf("  [Ctrl+C] Quit\n");
     printf("----------------------------------------------\n");
     printf("  Setup:\n");

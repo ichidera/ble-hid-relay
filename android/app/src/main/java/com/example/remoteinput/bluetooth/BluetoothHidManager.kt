@@ -89,8 +89,39 @@ class BluetoothHidManager private constructor(private val context: Context) {
             0x95.toByte(), 0x01,
             0x81.toByte(), 0x06,
             0xC0.toByte(),
-            0xC0.toByte()
+            0xC0.toByte(),
+
+            // --- Consumer Control (Report ID 3) ---
+            // Volume up/down, mute, play/pause — work system-wide on Device B
+            0x05.toByte(), 0x0C,          // Usage Page (Consumer)
+            0x09.toByte(), 0x01,          // Usage (Consumer Control)
+            0xA1.toByte(), 0x01,          // Collection (Application)
+            0x85.toByte(), 0x03,          //   Report ID (3)
+            0x15.toByte(), 0x00,          //   Logical Minimum (0)
+            0x25.toByte(), 0x01,          //   Logical Maximum (1)
+            0x75.toByte(), 0x01,          //   Report Size (1 bit)
+            0x95.toByte(), 0x07,          //   Report Count (7 buttons)
+            0x09.toByte(), 0xB5.toByte(), //   Usage (Scan Next Track)
+            0x09.toByte(), 0xB6.toByte(), //   Usage (Scan Previous Track)
+            0x09.toByte(), 0xB7.toByte(), //   Usage (Stop)
+            0x09.toByte(), 0xCD.toByte(), //   Usage (Play/Pause)
+            0x09.toByte(), 0xE2.toByte(), //   Usage (Mute)
+            0x09.toByte(), 0xEA.toByte(), //   Usage (Volume Down)
+            0x09.toByte(), 0xE9.toByte(), //   Usage (Volume Up)
+            0x81.toByte(), 0x02,          //   Input (Data, Variable, Absolute)
+            0x95.toByte(), 0x01,          //   Report Count (1 pad bit)
+            0x81.toByte(), 0x01,          //   Input (Constant)
+            0xC0.toByte()                 // End Collection
         )
+
+        // Consumer Control bit positions in Report ID 3, byte 0
+        const val CC_NEXT_TRACK  = 0x01
+        const val CC_PREV_TRACK  = 0x02
+        const val CC_STOP        = 0x04
+        const val CC_PLAY_PAUSE  = 0x08
+        const val CC_MUTE        = 0x10
+        const val CC_VOLUME_DOWN = 0x20
+        const val CC_VOLUME_UP   = 0x40
     }
 
     interface ConnectionListener {
@@ -489,6 +520,46 @@ class BluetoothHidManager private constructor(private val context: Context) {
                 byteArrayOf(modifier.toByte(), 0, keyCode.toByte(), 0, 0, 0, 0, 0))
             lastSendTimeMs = System.currentTimeMillis()
         }
+    }
+
+    /**
+     * Send a Consumer Control event (Report ID 3).
+     * Used for volume, media keys — works system-wide without app focus.
+     * Call with buttons=0 to release.
+     *
+     * Usage:
+     *   hidManager.sendConsumerControl(CC_VOLUME_UP)    // press
+     *   hidManager.sendConsumerControl(0)               // release
+     */
+    fun sendConsumerControl(buttons: Int) {
+        val device = connectedDevice ?: return
+        val hid = hidDevice ?: return
+        // byte 0: 7 button bits; bit 7 = pad
+        hid.sendReport(device, 3, byteArrayOf(buttons.toByte()))
+    }
+
+    fun sendVolumeUp() {
+        sendConsumerControl(CC_VOLUME_UP)
+        Thread.sleep(50)
+        sendConsumerControl(0)
+    }
+
+    fun sendVolumeDown() {
+        sendConsumerControl(CC_VOLUME_DOWN)
+        Thread.sleep(50)
+        sendConsumerControl(0)
+    }
+
+    fun sendMute() {
+        sendConsumerControl(CC_MUTE)
+        Thread.sleep(50)
+        sendConsumerControl(0)
+    }
+
+    fun sendPlayPause() {
+        sendConsumerControl(CC_PLAY_PAUSE)
+        Thread.sleep(50)
+        sendConsumerControl(0)
     }
 
     fun sendKeyUp() {
