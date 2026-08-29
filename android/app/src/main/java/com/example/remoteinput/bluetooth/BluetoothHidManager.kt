@@ -111,6 +111,13 @@ class BluetoothHidManager private constructor(private val context: Context) {
     @Volatile
     var appRegistered = false
         private set
+
+    // Guard: true while registerApp() is in-flight (result is async via hidCallback).
+    // Prevents a second proxy connection racing in and calling registerApp again
+    // before the first callback fires — which causes "registerApp result: false".
+    @Volatile
+    private var registrationPending = false
+
     private var pendingDevice: BluetoothDevice? = null
     private var profileProxyConnected = false
     private var pendingErrorRunnable: Runnable? = null
@@ -158,6 +165,7 @@ class BluetoothHidManager private constructor(private val context: Context) {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             Log.d(TAG, "App status changed: registered=$registered")
             appRegistered = registered
+            registrationPending = false  // callback fired — no longer in-flight
             if (registered) {
                 mainHandler.post {
                     listener?.onAppRegistered()
@@ -221,8 +229,13 @@ class BluetoothHidManager private constructor(private val context: Context) {
             hidDevice = proxy as BluetoothHidDevice
             profileProxyConnected = true
 
-            if (!appRegistered) {
+            if (!appRegistered && !registrationPending) {
+                registrationPending = true
                 registerHidApp()
+            } else if (appRegistered) {
+                Log.d(TAG, "HID already registered — skipping duplicate registerApp")
+            } else {
+                Log.d(TAG, "Registration already in-flight — skipping duplicate registerApp")
             }
         }
 
@@ -256,8 +269,11 @@ class BluetoothHidManager private constructor(private val context: Context) {
         val result = hid.registerApp(sdp, null, qos, executor, hidCallback)
         Log.d(TAG, "registerApp result: $result")
         if (result != true) {
+            // Synchronous failure — clear flag so a retry is possible
+            registrationPending = false
             mainHandler.post { listener?.onError("Failed to register HID app") }
         }
+        // If result == true: registration is async, callback will clear registrationPending
     }
 
     fun init(): Boolean {
